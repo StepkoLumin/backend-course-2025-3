@@ -1,12 +1,28 @@
 #!/usr/bin/env node
-
 const fs = require('fs');
 const { Command } = require('commander');
 const program = new Command();
 
+// --- налаштування виводу помилок ---
+program.configureOutput({
+  writeErr: (str) => {
+    // якщо не передано -i взагалі
+    if (str.includes("required option '-i, --input <path>'")) {
+      console.error('Please, specify input file');
+    }
+    // якщо -i передано, але без аргументу
+    else if (str.includes("option '-i, --input <path>' argument missing")) {
+      console.error('Please, specify input file');
+    }
+    else {
+      console.error(str.trim());
+    }
+  }
+});
+
 // --- параметри командного рядка ---
 program
-  .option('-i, --input <path>', 'path to input json file')
+  .requiredOption('-i, --input <path>', 'path to input json file') // обов'язковий параметр
   .option('-o, --output <path>', 'path to output file')
   .option('-d, --display', 'display result to console')
   .option('-v, --variety', 'include variety field in output')
@@ -16,21 +32,19 @@ program.parse(process.argv);
 const opts = program.opts();
 
 // --- перевірки ---
-if (!opts.input) {
-  console.error('Please, specify input file');
-  process.exit(1);
-}
 if (!fs.existsSync(opts.input)) {
   console.error('Cannot find input file');
   process.exit(1);
 }
-if (!opts.output && !opts.display) {
+
+if (!opts.output && !opts.display && !opts.variety && !opts.length) {
   process.exit(0);
 }
 
 // --- читання JSON ---
 const raw = fs.readFileSync(opts.input, 'utf8').trim();
 let records = [];
+
 try {
   const parsed = JSON.parse(raw);
   records = Array.isArray(parsed) ? parsed : [parsed];
@@ -72,5 +86,6 @@ const outLines = records.map(rec => {
   return line;
 }).filter(Boolean);
 
+// --- вивід результатів ---
 if (opts.display) outLines.forEach(l => console.log(l));
 if (opts.output) fs.writeFileSync(opts.output, outLines.join('\n'), 'utf8');
